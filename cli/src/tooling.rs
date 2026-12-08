@@ -24,6 +24,7 @@ pub async fn run(args: &[String]) -> Result<()> {
         "db" => database_check(&args[1..]).await,
         "api" => api_inspect(&args[1..]).await,
         "plugin" => plugin(&args[1..]).await,
+        "task" => task(&args[1..]).await,
         "errors" => error_scan(&root_arg(&args[1..])),
         "cache" => cache(&args[1..]).await,
         _ => {
@@ -461,7 +462,18 @@ async fn plugin(args: &[String]) -> Result<()> {
         let configured = parsed.get("plugin").and_then(|v| v.get("args")).and_then(|v| v.as_array())
             .map(|items| items.iter().filter_map(|v| v.as_str().map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default();
         println!("Running local plugin '{name}'. Review its manifest before execution.");
-        let status = Command::new(command).args(configured).args(&args[2..]).current_dir(&dir).status().await
+        #[cfg(windows)]
+        let mut process = {
+            let extension = PathBuf::from(command).extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
+            if extension == "cmd" || extension == "bat" {
+                let mut cmd = Command::new("cmd");
+                cmd.arg("/C").arg(command);
+                cmd
+            } else { Command::new(command) }
+        };
+        #[cfg(not(windows))]
+        let mut process = Command::new(command);
+        let status = process.args(configured).args(&args[2..]).current_dir(&dir).status().await
             .with_context(|| format!("Could not launch plugin command '{command}'"))?;
         if !status.success() { return Err(anyhow!("Plugin '{name}' exited with {status}")); }
         return Ok(());

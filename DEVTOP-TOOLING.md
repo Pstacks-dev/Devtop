@@ -10,6 +10,7 @@ Run `devtop help` for the complete command list.
 - `devtop worktree list`, `devtop worktree add <path> <branch>`, `devtop worktree remove <path>`.
 - `devtop build` and `devtop test` detect npm/pnpm/yarn scripts or Cargo tasks. An explicit command can be supplied.
 - `devtop deps [path]` delegates dependency-tree inspection to the detected package manager.
+- `devtop task list` and `devtop task run <name>` execute configured task workflows from `.devtop.toml`, including ordered dependencies, per-task directories and environment overrides. Tasks run only when explicitly invoked and stop on first failure.
 - `devtop workspace` compares environment variable names without printing values.
 
 ## Monitoring and diagnostics

@@ -54,6 +54,12 @@ async fn run_command(args: &[String]) -> Result<()> {
     }
 
     if command == "update" { return updater::update().await; }
+    let tooling_commands = ["doctor", "graph", "watch", "worktree", "build", "test", "deps", "dns", "cert", "health", "api", "errors", "cache"];
+    if tooling_commands.contains(&command.as_str()) {
+        let mut forwarded = vec![command.clone()];
+        forwarded.extend_from_slice(&args[1..]);
+        return tooling::run(&forwarded).await;
+    }
 
     let manager = ProcessManager::new();
     let managed = manager.managed_pids().await;

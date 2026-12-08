@@ -73,7 +73,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
                 .title(Span::styled(
                     " DEVTOP ",
                     Style::default()
-                        .fg(Color::Rgb(35, 32, 28))
+                        .fg(Color::White)
                         .bg(Color::Rgb(54, 96, 70))
                         .add_modifier(Modifier::BOLD),
                 )),

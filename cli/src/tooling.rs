@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Context, Result};
-use std::{collections::hash_map::DefaultHasher, fs, hash::{Hash, Hasher}, path::{Path, PathBuf}, process::Stdio, time::Duration};
+use std::{collections::hash_map::DefaultHasher, fs, hash::{Hash, Hasher}, path::{Path, PathBuf}, time::Duration};
 use tokio::process::Command;
 
 fn root_arg(args: &[String]) -> PathBuf {
@@ -242,7 +242,7 @@ async fn dns(host: &str) -> Result<()> {
 }
 
 async fn certificate(host: &str) -> Result<()> {
-    if host.is_empty() || !host.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '.' || ch == ':' || ch == '[' || ch == ']') {
+    if host.is_empty() || host.starts_with('-') || !host.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '.' || ch == ':' || ch == '[' || ch == ']') {
         return Err(anyhow!("Invalid hostname. Use only letters, numbers, dots, hyphens, or IPv6 brackets."));
     }
     #[cfg(windows)]

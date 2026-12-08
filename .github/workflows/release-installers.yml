@@ -147,6 +147,9 @@ jobs:
           Terminal=true
           Categories=Development;Utility;
           EOF
+          cat > dist/DevTop.AppDir/devtop.svg <<'EOF'
+          <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" rx="38" fill="#294537"/><path d="M55 55h94c45 0 72 27 72 73s-27 73-72 73H55z" fill="#d6e36a"/><path d="M91 91v74h53c24 0 39-13 39-37s-15-37-39-37z" fill="#294537"/></svg>
+          EOF
           curl -fsSL -o dist/appimagetool.AppImage https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x dist/appimagetool.AppImage
           sudo apt-get update && sudo apt-get install -y libfuse2

@@ -1,0 +1,11 @@
+# Copy this file to .devtop.toml and edit the commands/directories.
+# Run: devtop stack config
+# Run: devtop stack up
+
+[services.frontend]
+command = "npm run dev"
+dir = "./frontend"
+
+[services.backend]
+command = "npm run dev"
+dir = "./backend"

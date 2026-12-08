@@ -18,6 +18,9 @@ pub async fn run(args: &[String]) -> Result<()> {
         "deps" => dependencies(&args[1..]).await,
         "dns" => dns(args.get(1).map(String::as_str).unwrap_or("localhost")).await,
         "cert" => certificate(args.get(1).ok_or_else(|| anyhow!("Usage: devtop tools cert <hostname>"))?).await,
+        "health" => health(&args[1..]).await,
+        "api" => api_inspect(&args[1..]).await,
+        "errors" => error_scan(&root_arg(&args[1..])),
         "cache" => cache(&args[1..]).await,
         _ => {
             println!("DevTop tooling\n  devtop doctor [path]       Diagnose a project\n  devtop graph [path]        Show a project structure/dependency map\n  devtop watch -- <command>  Rerun a command when project files change\n  devtop worktree <list|add|remove> [args]\n  devtop build [command...]  Run the detected build task\n  devtop test [command...]   Run the detected test task\n  devtop deps [path]         Inspect top-level dependencies\n  devtop dns <hostname>      Inspect DNS resolution\n  devtop cert <hostname>     Inspect a TLS certificate with OpenSSL\n  devtop cache               Show package/build cache locations");
@@ -279,5 +282,96 @@ async fn cache(args: &[String]) -> Result<()> {
     if args.iter().any(|a| a == "--clean") {
         println!("Automatic cache deletion is intentionally disabled here. Use the package manager's own cache-clean command after reviewing its target.");
     }
+    Ok(())
+}
+
+
+async fn health(args: &[String]) -> Result<()> {
+    if args.is_empty() { return Err(anyhow!("Usage: devtop health <http(s)://url> [url...]")); }
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(10)).build()?;
+    let mut failures = 0usize;
+    for url in args {
+        let started = std::time::Instant::now();
+        match client.get(url).send().await {
+            Ok(response) => {
+                let status = response.status();
+                let elapsed = started.elapsed().as_millis();
+                if status.is_success() {
+                    println!("[healthy] {url} — HTTP {status} — {elapsed} ms");
+                } else {
+                    failures += 1;
+                    println!("[warning] {url} — HTTP {status} — {elapsed} ms");
+                }
+            }
+            Err(error) => {
+                failures += 1;
+                println!("[unreachable] {url} — {error}");
+            }
+        }
+    }
+    println!("Checked {} endpoint(s); {} issue(s).", args.len(), failures);
+    Ok(())
+}
+
+async fn api_inspect(args: &[String]) -> Result<()> {
+    let method = args.first().ok_or_else(|| anyhow!("Usage: devtop api <GET|POST|PUT|PATCH|DELETE> <url> [body]"))?;
+    let url = args.get(1).ok_or_else(|| anyhow!("Usage: devtop api <GET|POST|PUT|PATCH|DELETE> <url> [body]"))?;
+    let method = reqwest::Method::from_bytes(method.to_ascii_uppercase().as_bytes())
+        .map_err(|_| anyhow!("Invalid HTTP method"))?;
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(30)).build()?;
+    let mut request = client.request(method.clone(), url);
+    if args.len() > 2 {
+        request = request.header(reqwest::header::CONTENT_TYPE, "application/json").body(args[2..].join(" "));
+    }
+    let started = std::time::Instant::now();
+    let response = request.send().await.with_context(|| format!("Request failed: {method} {url}"))?;
+    let elapsed = started.elapsed().as_millis();
+    println!("{method} {url}");
+    println!("HTTP {} | {} ms", response.status(), elapsed);
+    for (name, value) in response.headers() {
+        println!("{}: {}", name, value.to_str().unwrap_or("<binary>"));
+    }
+    let body = response.text().await.unwrap_or_else(|e| format!("<body read failed: {e}>"));
+    let mut shown = body.chars().take(12_000).collect::<String>();
+    if body.chars().count() > 12_000 { shown.push_str("\n...[response truncated at 12,000 characters]"); }
+    println!("\n{shown}");
+    Ok(())
+}
+
+fn error_scan(root: &Path) -> Result<()> {
+    fn visit(dir: &Path, depth: usize, matches: &mut Vec<(PathBuf, usize, String)>) {
+        if depth > 4 || matches.len() >= 100 { return; }
+        let Ok(entries) = fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_symlink() { continue; }
+            if kind.is_dir() {
+                if ![".git", "node_modules", "target", "dist", "build", ".next"].contains(&entry.file_name().to_string_lossy().as_ref()) {
+                    visit(&path, depth + 1, matches);
+                }
+            } else if path.extension().and_then(|v| v.to_str()) == Some("log") {
+                if let Ok(body) = fs::read_to_string(&path) {
+                    for (index, line) in body.lines().enumerate() {
+                        let lower = line.to_ascii_lowercase();
+                        if ["error", "fatal", "panic", "exception"].iter().any(|needle| lower.contains(needle)) {
+                            let marker = ["fatal", "panic", "exception", "error"].iter().find(|needle| lower.contains(**needle)).copied().unwrap_or("error");
+                            matches.push((path.clone(), index + 1, marker.to_string()));
+                            if matches.len() >= 100 { break; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if !root.is_dir() { return Err(anyhow!("Directory does not exist: {}", root.display())); }
+    let mut matches = Vec::new();
+    visit(root, 0, &mut matches);
+    if matches.is_empty() { println!("No error markers found in .log files."); }
+    else {
+        println!("Potential log issues (message contents are intentionally not printed):");
+        for (path, line, marker) in &matches { println!("{}:{} [{}]", path.display(), line, marker); }
+    }
+    println!("{} matching line(s).", matches.len());
     Ok(())
 }

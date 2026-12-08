@@ -18,7 +18,7 @@ permissions:
   contents: write
 
 env:
-  RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.version || '0.2.0' }}
+  RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.version || '0.2.1' }}
   RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v{0}', inputs.version || '0.2.0') }}
 
 jobs:

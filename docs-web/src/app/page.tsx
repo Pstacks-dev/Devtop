@@ -25,7 +25,7 @@ const PLATFORMS = [
     socket: 'lsof -nP -iTCP -sTCP:LISTEN',
     docker: '/var/run/docker.sock • OrbStack • Colima',
     notes:
-      'Zero-config Homebrew tap. Automatically detects OrbStack (~/.orbstack/run/docker.sock) and Colima sockets alongside Docker Desktop.',
+      'Downloadable DMG builds for Apple Silicon and Intel Macs. No Homebrew, Git, or Rust installation required.',
   },
   {
     os: 'Linux',
@@ -33,7 +33,7 @@ const PLATFORMS = [
     socket: 'lsof / ss -tulnp fallback',
     docker: '/var/run/docker.sock • Rootless $DOCKER_HOST',
     notes:
-      'Ships as a single static musl binary. Supports Ubuntu/Debian, Arch AUR, Fedora, and NixOS. Respects rootless Docker & Podman sockets.',
+      'Downloadable x86_64 AppImage. Run it directly without installing a package manager or build tools.',
   },
   {
     os: 'Windows',
@@ -41,7 +41,7 @@ const PLATFORMS = [
     socket: 'netstat -ano (TCP & UDP)',
     docker: '//./pipe/docker_engine (Named Pipe)',
     notes:
-      'Runs natively in Windows Terminal, PowerShell, or CMD. Captures full Win32 process environments for clean in-place restarts.',
+      'Downloadable Windows setup executable. Adds DevTop to your user PATH and creates a Start Menu shortcut.',
   },
 ];
 

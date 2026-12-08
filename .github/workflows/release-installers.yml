@@ -1,0 +1,145 @@
+name: Build standalone installers
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows x64 installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --workspace --all-targets --locked
+      - name: Build
+        env:
+          RUSTFLAGS: "-C target-feature=+crt-static"
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p devtop
+      - name: Package installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/devtop.exe dist/devtop.exe
+          choco install innosetup --no-progress -y
+          & "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" packaging/windows/devtop.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/DevTop-Setup.exe
+
+  macos:
+    name: macOS ${{ matrix.arch }} disk image
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - arch: arm64
+            runner: macos-latest
+            target: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --workspace --all-targets --locked
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }} -p devtop
+      - name: Create DMG
+        run: |
+          mkdir -p dist/macos
+          cp target/${{ matrix.target }}/release/devtop dist/macos/devtop
+          cat > dist/macos/INSTALL.txt <<'EOF'
+          DevTop command-line installer
+
+          Open Terminal in this folder and run:
+            mkdir -p "$HOME/.local/bin"
+            install -m 755 ./devtop "$HOME/.local/bin/devtop"
+
+          Ensure "$HOME/.local/bin" is on your PATH, then run: devtop
+          EOF
+          hdiutil create -volname DevTop -srcfolder dist/macos -ov -format UDZO "dist/DevTop-macos-${{ matrix.arch }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}-dmg
+          path: dist/DevTop-macos-${{ matrix.arch }}.dmg
+
+  linux:
+    name: Linux x64 AppImage
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --workspace --all-targets --locked
+      - name: Build
+        run: cargo build --release --locked --target x86_64-unknown-linux-gnu -p devtop
+      - name: Package AppImage
+        run: |
+          mkdir -p dist/DevTop.AppDir/usr/bin
+          cp target/x86_64-unknown-linux-gnu/release/devtop dist/DevTop.AppDir/usr/bin/devtop
+          cat > dist/DevTop.AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/devtop" "$@"
+          EOF
+          chmod +x dist/DevTop.AppDir/AppRun
+          cat > dist/DevTop.AppDir/devtop.desktop <<'EOF'
+          [Desktop Entry]
+          Name=DevTop
+          Comment=Local development process and port manager
+          Exec=devtop
+          Type=Application
+          Terminal=true
+          Categories=Development;Utility;
+          EOF
+          curl -fsSL -o dist/appimagetool.AppImage https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x dist/appimagetool.AppImage
+          sudo apt-get update && sudo apt-get install -y libfuse2
+          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 dist/appimagetool.AppImage dist/DevTop.AppDir dist/DevTop-linux-x64.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: dist/DevTop-linux-x64.AppImage
+
+  publish:
+    name: Publish installers
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum DevTop-* > SHA256SUMS.txt
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: DevTop ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/DevTop-Setup.exe
+            dist/DevTop-macos-x64.dmg
+            dist/DevTop-macos-arm64.dmg
+            dist/DevTop-linux-x64.AppImage
+            dist/SHA256SUMS.txt

@@ -205,7 +205,7 @@ async fn proxy_connection(mut client: TcpStream) -> Result<()> {
     while head.len() < 32*1024 {
         if client.read_exact(&mut byte).await.is_err() { return Ok(()); }
         head.push(byte[0]);
-        if head.ends_with(b"\\r\\n\\r\\n") { break; }
+        if head.ends_with(b"\r\n\r\n") { break; }
     }
     let text = String::from_utf8_lossy(&head);
     let first = text.lines().next().unwrap_or("");
@@ -214,7 +214,7 @@ async fn proxy_connection(mut client: TcpStream) -> Result<()> {
     let target = parts.next().unwrap_or("");
     if method.eq_ignore_ascii_case("CONNECT") {
         let mut upstream = TcpStream::connect(target).await?;
-        client.write_all(b"HTTP/1.1 200 Connection Established\\r\\n\\r\\n").await?;
+        client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n").await?;
         let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await?;
         println!("CONNECT {target} [TLS tunnel; payload not inspected]");
         return Ok(());
@@ -230,7 +230,7 @@ async fn proxy_connection(mut client: TcpStream) -> Result<()> {
     while response_head.len() < 32*1024 {
         if upstream.read_exact(&mut b).await.is_err() { break; }
         response_head.push(b[0]);
-        if response_head.ends_with(b"\\r\\n\\r\\n") { break; }
+        if response_head.ends_with(b"\r\n\r\n") { break; }
     }
     client.write_all(&response_head).await?;
     let response = String::from_utf8_lossy(&response_head);

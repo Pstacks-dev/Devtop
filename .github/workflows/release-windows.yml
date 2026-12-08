@@ -110,7 +110,6 @@ jobs:
           Terminal=true
           Categories=Development;Utility;
           EOF
-          ln -s devtop.desktop dist/DevTop.AppDir/devtop.desktop
           curl -fsSL -o dist/appimagetool.AppImage https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x dist/appimagetool.AppImage
           ARCH=x86_64 dist/appimagetool.AppImage dist/DevTop.AppDir dist/DevTop-linux-x64.AppImage

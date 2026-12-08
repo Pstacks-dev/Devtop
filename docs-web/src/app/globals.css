@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body {
+  background-color: #F6F4EF;
+  color: #23201C;
+}
+
+/* Subtle architectural dot-grid on warm alabaster */
+.bg-instrument-grid {
+  background-image: radial-gradient(rgba(35, 32, 28, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}

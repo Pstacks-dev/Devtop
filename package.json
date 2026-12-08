@@ -1,0 +1,11 @@
+{
+  "name": "devtop",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "cli": "cargo run --manifest-path cli/Cargo.toml",
+    "cli:release": "cargo build --release --manifest-path cli/Cargo.toml",
+    "docs:dev": "pnpm --filter @devtop/docs-web dev",
+    "docs:build": "pnpm --filter @devtop/docs-web build"
+  }
+}

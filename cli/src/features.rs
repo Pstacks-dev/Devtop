@@ -223,9 +223,18 @@ async fn proxy_connection(mut client: TcpStream) -> Result<()> {
         .or_else(|| target.strip_prefix("http://").and_then(|s| s.split('/').next()).map(str::to_string))
         .ok_or_else(|| anyhow!("HTTP request did not include a Host header"))?;
     let (hostname, port) = host.rsplit_once(':').and_then(|(h,p)| p.parse::<u16>().ok().map(|p|(h,p))).unwrap_or((&host,80));
+    let content_length = text.lines().find_map(|line| line.split_once(':')
+        .filter(|(k,_)| k.eq_ignore_ascii_case("content-length"))
+        .and_then(|(_,v)| v.trim().parse::<usize>().ok())).unwrap_or(0);
+    if content_length > 16 * 1024 * 1024 {
+        return Err(anyhow!("Request body exceeds the proxy's 16 MB inspection limit."));
+    }
+    let mut request_body = vec![0u8; content_length];
+    if content_length > 0 { client.read_exact(&mut request_body).await?; }
     let started = Instant::now();
     let mut upstream = TcpStream::connect((hostname,port)).await?;
     upstream.write_all(&head).await?;
+    if !request_body.is_empty() { upstream.write_all(&request_body).await?; }
     let mut response_head = Vec::new(); let mut b=[0u8;1];
     while response_head.len() < 32*1024 {
         if upstream.read_exact(&mut b).await.is_err() { break; }

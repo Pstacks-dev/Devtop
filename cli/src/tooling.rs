@@ -242,6 +242,9 @@ async fn dns(host: &str) -> Result<()> {
 }
 
 async fn certificate(host: &str) -> Result<()> {
+    if host.is_empty() || !host.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '.' || ch == ':' || ch == '[' || ch == ']') {
+        return Err(anyhow!("Invalid hostname. Use only letters, numbers, dots, hyphens, or IPv6 brackets."));
+    }
     #[cfg(windows)]
     let mut shell = Command::new("cmd");
     #[cfg(windows)]

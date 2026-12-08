@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 const RELEASE = 'https://github.com/Pstacks-dev/Devtop/releases/latest/download';
 
 const INSTALLERS = [

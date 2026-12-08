@@ -54,7 +54,7 @@ async fn run_command(args: &[String]) -> Result<()> {
     }
 
     if command == "update" { return updater::update().await; }
-    let tooling_commands = ["doctor", "graph", "watch", "worktree", "build", "test", "deps", "dns", "cert", "health", "monitor", "resources", "db", "api", "errors", "plugin", "cache"];
+    let tooling_commands = ["doctor", "graph", "watch", "worktree", "build", "test", "deps", "dns", "cert", "health", "monitor", "resources", "db", "api", "errors", "plugin", "task", "cache"];
     if tooling_commands.contains(&command.as_str()) {
         let mut forwarded = vec![command.clone()];
         forwarded.extend_from_slice(&args[1..]);

@@ -26,6 +26,10 @@ async fn main() -> Result<()> {
         return run_command(&args).await;
     }
 
+    run_dashboard().await
+}
+
+async fn run_dashboard() -> Result<()> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen)?;
@@ -52,6 +56,7 @@ async fn run_command(args: &[String]) -> Result<()> {
     match command.as_str() {
         "docker" => return features::docker(&args[1..]).await,
         "logs" => {
+            if args.len() == 1 { return run_dashboard().await; }
             if args.get(1).map(String::as_str) == Some("--container") {
                 let id = args.get(2).ok_or_else(|| anyhow!("Usage: devtop logs --container <name-or-id>"))?;
                 return features::docker(&["logs".to_string(), id.clone()]).await;

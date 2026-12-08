@@ -446,8 +446,27 @@ async fn database_check(args: &[String]) -> Result<()> {
 
 async fn plugin(args: &[String]) -> Result<()> {
     let action = args.first().map(String::as_str).unwrap_or("list");
-    if action != "list" { return Err(anyhow!("Only 'devtop plugin list' is supported currently. The local plugin manifest contract is being established before executing third-party code.")); }
     let root = std::env::current_dir()?.join(".devtop").join("plugins");
+    if action == "run" {
+        let name = args.get(1).ok_or_else(|| anyhow!("Usage: devtop plugin run <name> [args...]"))?;
+        if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+            return Err(anyhow!("Invalid plugin name."));
+        }
+        let dir = root.join(name);
+        let manifest = dir.join("plugin.toml");
+        let body = fs::read_to_string(&manifest).with_context(|| format!("Plugin manifest not found: {}", manifest.display()))?;
+        let parsed: toml::Value = toml::from_str(&body)?;
+        let command = parsed.get("plugin").and_then(|v| v.get("command")).and_then(|v| v.as_str())
+            .ok_or_else(|| anyhow!("Plugin manifest must define plugin.command"))?;
+        let configured = parsed.get("plugin").and_then(|v| v.get("args")).and_then(|v| v.as_array())
+            .map(|items| items.iter().filter_map(|v| v.as_str().map(str::to_string)).collect::<Vec<_>>()).unwrap_or_default();
+        println!("Running local plugin '{name}'. Review its manifest before execution.");
+        let status = Command::new(command).args(configured).args(&args[2..]).current_dir(&dir).status().await
+            .with_context(|| format!("Could not launch plugin command '{command}'"))?;
+        if !status.success() { return Err(anyhow!("Plugin '{name}' exited with {status}")); }
+        return Ok(());
+    }
+    if action != "list" { return Err(anyhow!("Usage: devtop plugin <list|run> [name] [args...]")); }
     if !root.is_dir() { println!("No local plugins installed. Expected manifests under {}", root.display()); return Ok(()); }
     let mut found = 0usize;
     for entry in fs::read_dir(&root)?.flatten() {

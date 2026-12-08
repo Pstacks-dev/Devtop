@@ -54,12 +54,12 @@ const REPLACED_TOOLS = [
   {
     tool: 'htop / ps',
     pain: 'Killing and manually re-typing long dev commands with env vars.',
-    devtop: 'Captures cmd, args, env, and cwd — press r to restart cleanly.',
+    devtop: 'Captures cmd, args, env, and cwd — use `devtop restart 3000` to restart a process.',
   },
   {
     tool: 'lazydocker',
     pain: 'Separate TUI window just to bounce Postgres or Redis.',
-    devtop: 'Tab 2 controls containers, compose groups, and streams logs.',
+    devtop: 'The Docker view controls containers, compose groups, and streams logs.',
   },
   {
     tool: 'ngrok / Charles',
@@ -69,7 +69,7 @@ const REPLACED_TOOLS = [
   {
     tool: 'ncdu',
     pain: 'Manually hunting gigabytes of stale node_modules and target/.',
-    devtop: 'Ranks build bloat & dangling Docker images; press d to reclaim.',
+    devtop: 'Ranks build bloat & dangling Docker images; use the cleanup command when available.',
   },
 ];
 
@@ -78,7 +78,7 @@ const FEATURES = [
     num: '01',
     icon: Cpu,
     title: 'Smart Port & Project Mapper',
-    keybind: '1',
+    keybind: 'list',
     crate: 'sysinfo + lsof/ss/netstat',
     desc: 'Scans active TCP/UDP sockets, resolves PID/CPU/RAM, and walks up cwd for package.json, Cargo.toml, go.mod, or pyproject.toml.',
   },
@@ -86,7 +86,7 @@ const FEATURES = [
     num: '02',
     icon: RotateCcw,
     title: 'One-Key Kill & Clean Restart',
-    keybind: 'x / r',
+    keybind: 'kill / restart',
     crate: 'tokio::process',
     desc: 'Terminates hung servers (SIGTERM/SIGKILL) or respawns them in-place with their exact cmd, args, env, and working directory.',
   },
@@ -94,7 +94,7 @@ const FEATURES = [
     num: '03',
     icon: Box,
     title: 'Live Docker & Service Control',
-    keybind: '2 / s',
+    keybind: 'docker',
     crate: 'bollard',
     desc: 'Talks directly to the Docker Engine socket to start, stop, restart, and inspect containers and compose stacks.',
   },
@@ -102,7 +102,7 @@ const FEATURES = [
     num: '04',
     icon: Terminal,
     title: 'Split-Pane Live Log Tailer',
-    keybind: 'l / Enter',
+    keybind: 'logs',
     crate: 'ratatui + tokio::sync',
     desc: 'Streams container or managed process stdout/stderr into a bottom split pane with ERROR, WARN, PANIC, and stack-trace highlighting.',
   },
@@ -110,7 +110,7 @@ const FEATURES = [
     num: '05',
     icon: Radio,
     title: 'Local HTTP Proxy & Sniffer',
-    keybind: '3 / p',
+    keybind: 'proxy',
     crate: 'hyper + tower',
     desc: 'Spins up dynamic localhost:9000 → :3000 reverse proxies to inspect methods, status codes, latency, headers, and replay requests.',
   },
@@ -118,7 +118,7 @@ const FEATURES = [
     num: '06',
     icon: FileWarning,
     title: '.env & Secrets Conflict Auditor',
-    keybind: '4',
+    keybind: 'workspace',
     crate: 'walkdir',
     desc: 'Diffs .env against .env.example across workspace folders to flag missing keys, duplicate PORT= collisions, and leaked secrets.',
   },
@@ -142,7 +142,7 @@ const FEATURES = [
     num: '09',
     icon: Network,
     title: 'Local Network & DNS Diagnostics',
-    keybind: '5',
+    keybind: 'network',
     crate: 'tokio::net',
     desc: 'Runs async latency checks for local DNS resolution, gateway ping, public IP, and upstream APIs (GitHub, npm, Docker Hub).',
   },
@@ -180,7 +180,7 @@ export default function HomePage() {
               <p className="mt-5 max-w-xl text-base leading-relaxed text-[#5C574F]">
                 DevTop unifies port-to-project mapping, in-place process restarts, Docker control,
                 live log tailing, HTTP traffic sniffing, and workspace hygiene into one fast,
-                Vim-navigable Rust TUI.
+                simple command-driven Rust terminal tool.
               </p>
 
               <div className="mt-8">
@@ -230,7 +230,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex justify-between gap-4">
                   <dt className="text-[#787166]">NAVIGATION</dt>
-                  <dd className="text-right font-semibold text-[#C84B31]">100% Keyboard (j/k, /, 1-5, l, r, x)</dd>
+                  <dd className="text-right font-semibold text-[#C84B31]">Keyboard + plain-language commands</dd>
                 </div>
               </dl>
             </div>

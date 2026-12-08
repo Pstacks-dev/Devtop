@@ -495,3 +495,79 @@ async fn plugin(args: &[String]) -> Result<()> {
     if found == 0 { println!("No plugin.toml manifests found."); }
     Ok(())
 }
+
+
+async fn task(args: &[String]) -> Result<()> {
+    let action = args.first().map(String::as_str).unwrap_or("list");
+    let root = std::env::current_dir()?;
+    let config_path = root.join(".devtop.toml");
+    let body = fs::read_to_string(&config_path).with_context(|| format!("Missing {}", config_path.display()))?;
+    let config: toml::Value = toml::from_str(&body).context("Invalid .devtop.toml")?;
+    let tasks = config.get("tasks").and_then(|v| v.as_table())
+        .ok_or_else(|| anyhow!("Add [tasks.<name>] sections to .devtop.toml"))?;
+    if action == "list" {
+        if tasks.is_empty() { println!("No tasks configured."); }
+        for (name, value) in tasks {
+            let description = value.get("description").and_then(|v| v.as_str()).unwrap_or("");
+            let command = value.get("command").and_then(|v| v.as_str()).unwrap_or("<missing command>");
+            println!("{name:<20} {command}  {description}");
+        }
+        return Ok(());
+    }
+    if action != "run" { return Err(anyhow!("Usage: devtop task <list|run> [name]")); }
+    let name = args.get(1).ok_or_else(|| anyhow!("Usage: devtop task run <name>"))?;
+    let mut completed = std::collections::HashSet::new();
+    let mut active = std::collections::HashSet::new();
+    run_task_workflow(name, tasks, &root, &mut completed, &mut active).await
+}
+
+fn run_task_workflow<'a>(
+    name: &'a str,
+    tasks: &'a toml::map::Map<String, toml::Value>,
+    root: &'a Path,
+    completed: &'a mut std::collections::HashSet<String>,
+    active: &'a mut std::collections::HashSet<String>,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + 'a>> {
+    Box::pin(async move {
+        if completed.contains(name) { return Ok(()); }
+        if !active.insert(name.to_string()) { return Err(anyhow!("Task dependency cycle detected at '{name}'")); }
+        let value = tasks.get(name).ok_or_else(|| anyhow!("Task '{name}' is not configured"))?;
+        if let Some(deps) = value.get("depends_on").and_then(|v| v.as_array()) {
+            for dep in deps {
+                let dep = dep.as_str().ok_or_else(|| anyhow!("Task '{name}' has a non-string dependency"))?;
+                run_task_workflow(dep, tasks, root, completed, active).await?;
+            }
+        }
+        let command = value.get("command").and_then(|v| v.as_str())
+            .ok_or_else(|| anyhow!("Task '{name}' has no command"))?;
+        let dir = value.get("dir").and_then(|v| v.as_str()).map(|v| root.join(v)).unwrap_or_else(|| root.to_path_buf());
+        if !dir.is_dir() { return Err(anyhow!("Task '{name}' directory does not exist: {}", dir.display())); }
+        println!("\n==> {name}: {command}");
+        #[cfg(windows)]
+        let status = {
+            let mut cmd = Command::new("cmd");
+            cmd.args(["/C", command]).current_dir(&dir);
+            if let Some(env) = value.get("env").and_then(|v| v.as_table()) {
+                for (key, val) in env {
+                    if let Some(val) = val.as_str() { cmd.env(key, val); }
+                }
+            }
+            cmd.status().await?
+        };
+        #[cfg(not(windows))]
+        let status = {
+            let mut cmd = Command::new("sh");
+            cmd.arg("-lc").arg(command).current_dir(&dir);
+            if let Some(env) = value.get("env").and_then(|v| v.as_table()) {
+                for (key, val) in env {
+                    if let Some(val) = val.as_str() { cmd.env(key, val); }
+                }
+            }
+            cmd.status().await?
+        };
+        if !status.success() { return Err(anyhow!("Task '{name}' failed with {status}; remaining tasks were not run")); }
+        active.remove(name);
+        completed.insert(name.to_string());
+        Ok(())
+    })
+}

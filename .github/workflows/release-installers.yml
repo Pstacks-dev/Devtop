@@ -143,6 +143,7 @@ jobs:
           Name=DevTop
           Comment=Local development process and port manager
           Exec=devtop
+          Icon=devtop
           Type=Application
           Terminal=true
           Categories=Development;Utility;

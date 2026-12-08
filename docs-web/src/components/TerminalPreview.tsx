@@ -45,22 +45,22 @@ export function TerminalPreview() {
   const [showLogs, setShowLogs] = useState(true);
 
   return (
-    <div className="border border-[#C9C1B2] bg-[#2B2622] shadow-lg">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#3E3731] bg-[#352F29] px-4 py-2">
+    <div className="border border-[#C9C1B2] bg-[#234636] shadow-lg">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#496957] bg-[#315642] px-4 py-2">
         <div className="flex items-center gap-3 font-mono text-[11px] text-[#C5BCB0]">
           <span className="inline-block h-2 w-2 rounded-full bg-[#E07A5F]" />
-          <span>TTY0 // devtop — macOS / Linux / Windows</span>
+          <span>DEVTOP // example interface — sample data</span>
         </div>
         <button
           onClick={() => setShowLogs((s) => !s)}
-          className="border border-[#524940] bg-[#2B2622] px-2.5 py-0.5 font-mono text-[11px] text-[#F2CC8F] transition hover:border-[#E07A5F]"
+          className="border border-[#617968] bg-[#2B2622] px-2.5 py-0.5 font-mono text-[11px] text-[#F2CC8F] transition hover:border-[#E07A5F]"
         >
-          [l] {showLogs ? 'HIDE LOG DRAWER' : 'SHOW LOG DRAWER'}
+          [logs] {showLogs ? 'HIDE LOG DRAWER' : 'SHOW LOG DRAWER'}
         </button>
       </div>
 
       <div className="p-3 font-mono text-xs leading-relaxed">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border border-[#3E3731] bg-[#231F1B] px-2.5 py-1.5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border border-[#3E3731] bg-[#1F4030] px-2.5 py-1.5">
           <div className="flex flex-wrap items-center gap-3">
             <span className="bg-[#C84B31] px-1.5 py-0.5 font-bold text-white">DEVTOP</span>
             {(
@@ -236,7 +236,7 @@ export function TerminalPreview() {
         {showLogs && (
           <div className="mt-2 border border-[#E07A5F]/60 bg-[#231F1B] p-2.5">
             <div className="mb-1 text-[11px] font-semibold text-[#F2CC8F]">
-              LIVE LOGS — Process: kestrel-api (:8080) [l to close]
+              EXAMPLE LOG OUTPUT — kestrel-api (:8080)
             </div>
             <div className="space-y-0.5 text-[11px]">
               <div>
@@ -260,8 +260,8 @@ export function TerminalPreview() {
         )}
 
         <div className="mt-2 flex flex-wrap justify-between gap-2 text-[11px] text-[#9E9589]">
-          <span className="text-[#A3B18A]">Ready — j/k navigate | / filter | r restart | x kill | l logs</span>
-          <span>[1-5/Tab] Switch  [R] Refresh  [q] Quit</span>
+          <span className="text-[#A3B18A]">Try: devtop list  ·  devtop search node  ·  devtop restart 3000</span>
+          <span>devtop kill 3000  ·  devtop logs 3000  ·  devtop help</span>
         </div>
       </div>
     </div>

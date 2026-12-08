@@ -44,12 +44,19 @@ jobs:
           Copy-Item target/x86_64-pc-windows-msvc/release/devtop.exe dist/devtop.exe
           choco install innosetup --no-progress -y
           $version = "${{ env.RELEASE_VERSION }}"
-          $iscc = @(
-            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
-            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $iscc) { throw "Inno Setup compiler (ISCC.exe) was not found." }
+          $candidates = @(
+            (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"),
+            (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
+            (Join-Path $env:ChocolateyInstall "lib\innosetup\tools\ISCC.exe")
+          )
+          $iscc = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+          if (-not $iscc) {
+            $found = Get-ChildItem "$env:ProgramFiles","$env:ProgramFiles(x86)","$env:ChocolateyInstall\lib" -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $iscc = $found.FullName }
+          }
+          if (-not $iscc) { throw "Inno Setup compiler ISCC.exe was not found after installation." }
           & $iscc "/DAppVersion=$version" packaging/windows/devtop.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer

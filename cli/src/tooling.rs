@@ -253,6 +253,9 @@ async fn certificate(host: &str) -> Result<()> {
     let mut shell = Command::new("sh");
     #[cfg(not(windows))]
     shell.arg("-lc");
+    #[cfg(windows)]
+    let command = format!("openssl s_client -connect {0}:443 -servername {0} < NUL 2> NUL | openssl x509 -noout -subject -issuer -dates", host);
+    #[cfg(not(windows))]
     let command = format!("openssl s_client -connect {0}:443 -servername {0} </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates", host);
     let status = shell.arg(command).status().await.context("Could not start shell")?;
     if !status.success() { return Err(anyhow!("Certificate inspection failed. Ensure OpenSSL is installed and the hostname is reachable.")); }

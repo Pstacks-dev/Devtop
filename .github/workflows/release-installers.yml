@@ -2,6 +2,8 @@ name: Build standalone installers
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -16,8 +18,8 @@ permissions:
   contents: write
 
 env:
-  RELEASE_VERSION: ${{ inputs.version != '' && inputs.version || github.ref_name }}
-  RELEASE_TAG: ${{ inputs.version != '' && format('v{0}', inputs.version) || github.ref_name }}
+  RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.version || '0.1.0' }}
+  RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v{0}', inputs.version || '0.1.0') }}
 
 jobs:
   windows:
@@ -93,15 +95,19 @@ jobs:
           lipo -create binaries/macos-x64-binary/devtop binaries/macos-arm64-binary/devtop -output dist/macos/devtop
           chmod +x dist/macos/devtop
           lipo -info dist/macos/devtop
+          mkdir -p dist/pkgroot/usr/local/bin
+          install -m 755 dist/macos/devtop dist/pkgroot/usr/local/bin/devtop
+          pkgbuild --root dist/pkgroot --identifier com.pstacks.devtop --version "${{ env.RELEASE_VERSION }}" --install-location / dist/macos/DevTop-Installer.pkg
           cat > dist/macos/INSTALL.txt <<'EOF'
-          DevTop universal macOS command-line installer
+          DevTop — Universal macOS Installer
 
-          Open Terminal in this folder and run:
-            mkdir -p "$HOME/.local/bin"
-            install -m 755 ./devtop "$HOME/.local/bin/devtop"
+          1. Open DevTop-macos-universal.dmg.
+          2. Double-click DevTop-Installer.pkg.
+          3. Follow the macOS Installer steps.
+          4. Open Terminal and run: devtop
 
-          If "$HOME/.local/bin" is not on your PATH, add it to your shell profile.
-          Then run: devtop
+          Uninstall: remove /usr/local/bin/devtop.
+          This package supports Intel and Apple Silicon.
           EOF
           hdiutil create -volname DevTop -srcfolder dist/macos -ov -format UDZO dist/DevTop-macos-universal.dmg
       - uses: actions/upload-artifact@v4
@@ -152,6 +158,7 @@ jobs:
 
   publish:
     name: Publish installers
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     needs: [windows, macos-universal, linux]
     runs-on: ubuntu-latest
     steps:

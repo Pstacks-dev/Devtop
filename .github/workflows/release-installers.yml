@@ -175,7 +175,7 @@ jobs:
   publish:
     name: Publish installers
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: [windows, macos-universal, linux]
+    needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -194,6 +194,21 @@ jobs:
           generate_release_notes: true
           files: |
             dist/DevTop-Setup.exe
-            dist/DevTop-macos-universal.dmg
             dist/DevTop-linux-x86_64.AppImage
             dist/SHA256SUMS.txt
+
+  publish-macos:
+    name: Add macOS installer to release
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: [macos-universal, publish]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal-dmg
+          path: dist
+      - name: Add macOS installer to GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ env.RELEASE_TAG }}" dist/DevTop-macos-universal.dmg --repo "${{ github.repository }}" --clobber

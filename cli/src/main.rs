@@ -21,7 +21,7 @@ use tokio::sync::mpsc;
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<String> = env::args().skip(1).collect();
-    if !args.is_empty() {
+    if !(args.is_empty() || (args.len() == 1 && args[0] == "start")) {
         return run_command(&args).await;
     }
 

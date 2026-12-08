@@ -19,7 +19,11 @@ pub async fn run(args: &[String]) -> Result<()> {
         "dns" => dns(args.get(1).map(String::as_str).unwrap_or("localhost")).await,
         "cert" => certificate(args.get(1).ok_or_else(|| anyhow!("Usage: devtop tools cert <hostname>"))?).await,
         "health" => health(&args[1..]).await,
+        "monitor" => monitor(&args[1..]).await,
+        "resources" => resources(),
+        "db" => database_check(&args[1..]).await,
         "api" => api_inspect(&args[1..]).await,
+        "plugin" => plugin(&args[1..]).await,
         "errors" => error_scan(&root_arg(&args[1..])),
         "cache" => cache(&args[1..]).await,
         _ => {
@@ -373,5 +377,90 @@ fn error_scan(root: &Path) -> Result<()> {
         for (path, line, marker) in &matches { println!("{}:{} [{}]", path.display(), line, marker); }
     }
     println!("{} matching line(s).", matches.len());
+    Ok(())
+}
+
+
+fn resources() -> Result<()> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+    let mut sys = System::new();
+    sys.refresh_memory();
+    sys.refresh_cpu_usage();
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::everything());
+    println!("System resources");
+    println!("CPU: {:.1}%", sys.global_cpu_usage());
+    println!("Memory: {:.1} / {:.1} GB ({:.1}%)",
+        sys.used_memory() as f64 / 1_073_741_824.0,
+        sys.total_memory() as f64 / 1_073_741_824.0,
+        if sys.total_memory() == 0 { 0.0 } else { sys.used_memory() as f64 * 100.0 / sys.total_memory() as f64 });
+    let mut processes = sys.processes().iter().map(|(pid, p)| (
+        p.cpu_usage(), p.memory(), pid.as_u32(), p.name().to_string_lossy().to_string()
+    )).collect::<Vec<_>>();
+    processes.sort_by(|a,b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    println!("\nTop processes:");
+    println!("{:<8} {:>7} {:>10}  NAME", "PID", "CPU", "MEMORY");
+    for (cpu, mem, pid, name) in processes.into_iter().take(15) {
+        println!("{:<8} {:>6.1}% {:>8.1} MB  {}", pid, cpu, mem as f64 / 1_048_576.0, name);
+    }
+    Ok(())
+}
+
+async fn monitor(args: &[String]) -> Result<()> {
+    if args.is_empty() { return Err(anyhow!("Usage: devtop monitor <http(s)://url> [url...]")); }
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(8)).build()?;
+    println!("Monitoring {} endpoint(s). Press Ctrl+C to stop.", args.len());
+    loop {
+        for url in args {
+            let started = std::time::Instant::now();
+            match client.get(url).send().await {
+                Ok(response) => println!("[{}] {} HTTP {} — {} ms",
+                    chrono::Local::now().format("%H:%M:%S"), url, response.status(), started.elapsed().as_millis()),
+                Err(error) => println!("[{}] {} UNREACHABLE — {}",
+                    chrono::Local::now().format("%H:%M:%S"), url, error),
+            }
+        }
+        tokio::select! {
+            _ = tokio::time::sleep(Duration::from_secs(5)) => {},
+            _ = tokio::signal::ctrl_c() => { println!("\nMonitoring stopped."); break; }
+        }
+    }
+    Ok(())
+}
+
+async fn database_check(args: &[String]) -> Result<()> {
+    use tokio::net::TcpStream;
+    if args.is_empty() { return Err(anyhow!("Usage: devtop db <host:port> [host:port...]")); }
+    for target in args {
+        let (host, port) = target.rsplit_once(':').ok_or_else(|| anyhow!("Expected host:port, got {target}"))?;
+        let port: u16 = port.parse().map_err(|_| anyhow!("Invalid port in {target}"))?;
+        let started = std::time::Instant::now();
+        match tokio::time::timeout(Duration::from_secs(3), TcpStream::connect((host.trim_matches(['[',']']), port))).await {
+            Ok(Ok(_)) => println!("[reachable] {target} — TCP connected in {} ms", started.elapsed().as_millis()),
+            Ok(Err(e)) => println!("[unreachable] {target} — {e}"),
+            Err(_) => println!("[timeout] {target} — exceeded 3 seconds"),
+        }
+    }
+    println!("TCP reachability only; this does not authenticate or execute database queries.");
+    Ok(())
+}
+
+async fn plugin(args: &[String]) -> Result<()> {
+    let action = args.first().map(String::as_str).unwrap_or("list");
+    if action != "list" { return Err(anyhow!("Only 'devtop plugin list' is supported currently. The local plugin manifest contract is being established before executing third-party code.")); }
+    let root = std::env::current_dir()?.join(".devtop").join("plugins");
+    if !root.is_dir() { println!("No local plugins installed. Expected manifests under {}", root.display()); return Ok(()); }
+    let mut found = 0usize;
+    for entry in fs::read_dir(&root)?.flatten() {
+        let path = entry.path().join("plugin.toml");
+        if !path.is_file() { continue; }
+        let body = fs::read_to_string(&path)?;
+        let parsed: toml::Value = toml::from_str(&body).with_context(|| format!("Invalid plugin manifest: {}", path.display()))?;
+        let name = parsed.get("plugin").and_then(|v| v.get("name")).and_then(|v| v.as_str()).unwrap_or("unnamed");
+        let version = parsed.get("plugin").and_then(|v| v.get("version")).and_then(|v| v.as_str()).unwrap_or("unknown");
+        let description = parsed.get("plugin").and_then(|v| v.get("description")).and_then(|v| v.as_str()).unwrap_or("");
+        println!("{name} v{version} — {description}");
+        found += 1;
+    }
+    if found == 0 { println!("No plugin.toml manifests found."); }
     Ok(())
 }

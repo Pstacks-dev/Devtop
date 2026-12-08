@@ -1,5 +1,6 @@
 mod app;
 mod docker;
+mod features;
 mod logs;
 mod ports;
 mod process;
@@ -41,7 +42,7 @@ async fn main() -> Result<()> {
 async fn run_command(args: &[String]) -> Result<()> {
     let command = args[0].to_lowercase();
     if command == "help" || command == "--help" || command == "-h" {
-        println!("DevTop — local development process manager\n\nUSAGE:\n  devtop                 Open the interactive dashboard\n  devtop list             List listening ports and processes\n  devtop search <text>    Find a process, project, PID or port\n  devtop status           Show a short system status\n  devtop kill <port|pid>  Stop the process using a port or PID\n  devtop restart <port|pid> Restart the process using a port or PID\n  devtop help             Show this help");
+        println!("DevTop — local development process manager\n\nUSAGE:\n  devtop                 Open the interactive dashboard\n  devtop list             List listening ports and processes\n  devtop search <text>    Find a process, project, PID or port\n  devtop status           Show a short system status\n  devtop kill <port|pid>  Stop the process using a port or PID\n  devtop restart <port|pid> Restart the process using a port or PID\n  devtop docker [ps|start|stop|restart|logs] [container]  Manage containers\n  devtop logs <container>   Follow container output\n  devtop proxy [port]       Start local HTTP inspection proxy\n  devtop workspace          Compare local environment files\n  devtop git [log]          Inspect repository state\n  devtop clean [--apply]    Preview / remove build caches\n  devtop network [host]     Run DNS and local TCP checks\n  devtop stack [up|config]  Run .devtop.toml services\n  devtop help               Show this help");
         return Ok(());
     }
 
@@ -49,6 +50,35 @@ async fn run_command(args: &[String]) -> Result<()> {
     let managed = manager.managed_pids().await;
     let (mut entries, system) = scan_ports_and_system(&managed).await?;
     match command.as_str() {
+        "docker" => return features::docker(&args[1..]).await,
+        "logs" => {
+            if args.get(1).map(String::as_str) == Some("--container") {
+                let id = args.get(2).ok_or_else(|| anyhow!("Usage: devtop logs --container <name-or-id>"))?;
+                return features::docker(&["logs".to_string(), id.clone()]).await;
+            }
+            if let Some(id) = args.get(1) {
+                return features::docker(&["logs".to_string(), id.clone()]).await;
+            }
+            return Err(anyhow!("Use 'devtop logs <container-name-or-id>' for Docker logs. External process stdout cannot be recovered unless DevTop launched the process."));
+        }
+        "proxy" => {
+            let port = args.get(1).and_then(|v| v.parse::<u16>().ok()).unwrap_or(8899);
+            return features::proxy(port).await;
+        }
+        "workspace" => {
+            let root = args.get(1).map(std::path::PathBuf::from).unwrap_or(env::current_dir()?);
+            return features::workspace(&root).await;
+        }
+        "git" => return features::git(&args[1..]).await,
+        "clean" => {
+            let apply = args.iter().any(|a| a == "--apply");
+            return features::clean(&env::current_dir()?, apply).await;
+        }
+        "network" => return features::network(&args[1..]).await,
+        "stack" => {
+            let action = args.get(1).map(String::as_str).unwrap_or("config");
+            return features::stack(&env::current_dir()?, action).await;
+        }
         "list" | "ls" | "ports" => {
             if entries.is_empty() { println!("No listening processes found."); }
             for p in entries {

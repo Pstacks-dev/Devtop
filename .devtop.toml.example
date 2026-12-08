@@ -9,3 +9,18 @@ dir = "./frontend"
 [services.backend]
 command = "npm run dev"
 dir = "./backend"
+
+# Optional reusable command workflows.
+# Run: devtop task list
+# Run: devtop task run check
+
+[tasks.install]
+command = "npm install"
+dir = "./frontend"
+description = "Install frontend dependencies"
+
+[tasks.check]
+command = "npm run lint"
+dir = "./frontend"
+depends_on = ["install"]
+description = "Install dependencies, then lint the frontend"

@@ -17,7 +17,7 @@ pub async fn run(args: &[String]) -> Result<()> {
         "test" => run_task("test", &args[1..]).await,
         "deps" => dependencies(&args[1..]).await,
         "dns" => dns(args.get(1).map(String::as_str).unwrap_or("localhost")).await,
-        "cert" => certificate(args.get(1).ok_or_else(|| anyhow!("Usage: devtop tools cert <hostname>"))?).await,
+        "cert" => certificate(args.get(1).ok_or_else(|| anyhow!("Usage: devtop cert <hostname>"))?).await,
         "health" => health(&args[1..]).await,
         "monitor" => monitor(&args[1..]).await,
         "resources" => resources(),

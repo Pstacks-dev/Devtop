@@ -1,0 +1,277 @@
+use anyhow::{anyhow, Context, Result};
+use std::{collections::hash_map::DefaultHasher, fs, hash::{Hash, Hasher}, path::{Path, PathBuf}, process::Stdio, time::Duration};
+use tokio::process::Command;
+
+fn root_arg(args: &[String]) -> PathBuf {
+    args.first().map(PathBuf::from).unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
+pub async fn run(args: &[String]) -> Result<()> {
+    let action = args.first().map(String::as_str).unwrap_or("help");
+    match action {
+        "doctor" => doctor(&root_arg(&args[1..])).await,
+        "graph" => graph(&root_arg(&args[1..])),
+        "watch" => watch(&args[1..]).await,
+        "worktree" => worktree(&args[1..]).await,
+        "build" => run_task("build", &args[1..]).await,
+        "test" => run_task("test", &args[1..]).await,
+        "deps" => dependencies(&args[1..]).await,
+        "dns" => dns(args.get(1).map(String::as_str).unwrap_or("localhost")).await,
+        "cert" => certificate(args.get(1).ok_or_else(|| anyhow!("Usage: devtop tools cert <hostname>"))?).await,
+        "cache" => cache(&args[1..]).await,
+        _ => {
+            println!("DevTop tooling\n  devtop doctor [path]       Diagnose a project\n  devtop graph [path]        Show a project structure/dependency map\n  devtop watch -- <command>  Rerun a command when project files change\n  devtop worktree <list|add|remove> [args]\n  devtop build [command...]  Run the detected build task\n  devtop test [command...]   Run the detected test task\n  devtop deps [path]         Inspect top-level dependencies\n  devtop dns <hostname>      Inspect DNS resolution\n  devtop cert <hostname>     Inspect a TLS certificate with OpenSSL\n  devtop cache               Show package/build cache locations");
+            Ok(())
+        }
+    }
+}
+
+async fn doctor(root: &Path) -> Result<()> {
+    if !root.is_dir() { return Err(anyhow!("Project directory does not exist: {}", root.display())); }
+    println!("DevTop Project Doctor — {}\n", root.display());
+    let mut warnings = 0usize;
+    let checks = [
+        (".git", "Git repository"),
+        ("package.json", "Node.js project"),
+        ("Cargo.toml", "Rust project"),
+        ("pyproject.toml", "Python project"),
+        ("go.mod", "Go project"),
+        ("Dockerfile", "Docker build"),
+        ("docker-compose.yml", "Docker Compose"),
+        ("compose.yaml", "Docker Compose"),
+        (".env.example", "Environment template"),
+        ("README.md", "Project documentation"),
+    ];
+    for (file, label) in checks {
+        if root.join(file).exists() { println!("  [ok] {label} ({file})"); }
+    }
+    if root.join("package.json").exists() {
+        let manifest = fs::read_to_string(root.join("package.json")).unwrap_or_default();
+        let parsed: serde_json::Value = serde_json::from_str(&manifest).unwrap_or_default();
+        let scripts = parsed.get("scripts").and_then(|v| v.as_object());
+        if let Some(scripts) = scripts {
+            for task in ["build", "test", "lint"] {
+                if scripts.contains_key(task) { println!("  [ok] npm script: {task}"); }
+                else if task != "lint" { println!("  [warn] missing npm script: {task}"); warnings += 1; }
+            }
+        } else { println!("  [warn] package.json has no scripts object"); warnings += 1; }
+        let lock = ["pnpm-lock.yaml", "package-lock.json", "yarn.lock"].iter().any(|p| root.join(p).exists());
+        if lock { println!("  [ok] package lockfile found"); }
+        else { println!("  [warn] no package lockfile found; installs may not be reproducible"); warnings += 1; }
+        if root.join("node_modules").is_dir() { println!("  [ok] node_modules exists"); }
+        else { println!("  [info] node_modules is absent (install dependencies before running)"); }
+    }
+    if root.join("Cargo.toml").exists() && !root.join("Cargo.lock").exists() {
+        println!("  [info] Cargo.lock is absent (normal for some libraries)");
+    }
+    if root.join(".env").exists() && !root.join(".gitignore").exists() {
+        println!("  [warn] .env exists but no .gitignore was found; check that secrets are not committed");
+        warnings += 1;
+    } else if root.join(".env").exists() {
+        let ignore = fs::read_to_string(root.join(".gitignore")).unwrap_or_default();
+        if !ignore.lines().any(|line| line.trim() == ".env" || line.trim() == ".env*") {
+            println!("  [warn] .gitignore may not exclude .env; verify secret protection");
+            warnings += 1;
+        }
+    }
+    if root.join("package.json").exists() && root.join("pnpm-lock.yaml").exists() && root.join("package-lock.json").exists() {
+        println!("  [warn] multiple package-manager lockfiles found; choose one package manager");
+        warnings += 1;
+    }
+    println!("\n{} warning(s). Doctor only reads project metadata; it does not modify files.", warnings);
+    Ok(())
+}
+
+fn graph(root: &Path) -> Result<()> {
+    if !root.is_dir() { return Err(anyhow!("Project directory does not exist: {}", root.display())); }
+    println!("Project map: {}\n", root.display());
+    let candidates = [
+        ("package.json", "Node.js manifest"),
+        ("Cargo.toml", "Rust manifest"),
+        ("go.mod", "Go module"),
+        ("pyproject.toml", "Python project"),
+        ("requirements.txt", "Python dependencies"),
+        ("Dockerfile", "Container image"),
+        ("docker-compose.yml", "Compose services"),
+        ("compose.yaml", "Compose services"),
+        ("Makefile", "Build targets"),
+        (".devtop.toml", "DevTop service stack"),
+    ];
+    for (file, label) in candidates {
+        if root.join(file).exists() { println!("├── {file}  [{label}]"); }
+    }
+    for dir in ["apps", "packages", "services", "src", "web", "api"] {
+        if root.join(dir).is_dir() {
+            println!("├── {dir}/");
+            if let Ok(items) = fs::read_dir(root.join(dir)) {
+                let mut names = items.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect::<Vec<_>>();
+                names.sort();
+                for name in names.into_iter().take(30) { println!("│   ├── {name}"); }
+            }
+        }
+    }
+    if root.join("package.json").exists() {
+        let body = fs::read_to_string(root.join("package.json"))?;
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
+        for section in ["dependencies", "devDependencies"] {
+            if let Some(map) = json.get(section).and_then(|v| v.as_object()) {
+                println!("└── {section} ({} packages)", map.len());
+            }
+        }
+    }
+    println!("\nNote: this is a local manifest-based overview, not runtime network tracing.");
+    Ok(())
+}
+
+fn fingerprint(root: &Path) -> u64 {
+    fn visit(path: &Path, depth: usize, h: &mut DefaultHasher) {
+        if depth > 8 { return; }
+        let Ok(entries) = fs::read_dir(path) else { return };
+        let mut items = entries.flatten().collect::<Vec<_>>();
+        items.sort_by_key(|e| e.file_name());
+        for entry in items {
+            let p = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            if [".git", "node_modules", "target", "dist", "build", ".next", ".cache"].contains(&name.as_str()) { continue; }
+            name.hash(h);
+            if let Ok(meta) = entry.metadata() {
+                meta.len().hash(h);
+                meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).hash(h);
+                if meta.is_dir() { visit(&p, depth + 1, h); }
+            }
+        }
+    }
+    let mut h = DefaultHasher::new();
+    visit(root, 0, &mut h);
+    h.finish()
+}
+
+async fn watch(args: &[String]) -> Result<()> {
+    let split = args.iter().position(|a| a == "--").ok_or_else(|| anyhow!("Usage: devtop watch -- <command> [args...]"))?;
+    let command = args.get(split + 1).ok_or_else(|| anyhow!("Provide a command after --"))?;
+    let command_args = &args[split + 2..];
+    let root = std::env::current_dir()?;
+    println!("Watching {}. Press Ctrl+C to stop.", root.display());
+    let mut previous = fingerprint(&root);
+    loop {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let next = fingerprint(&root);
+        if next != previous {
+            previous = next;
+            println!("\nChange detected — running command...");
+            let status = Command::new(command).args(command_args).current_dir(&root).status().await
+                .with_context(|| format!("Could not start {command}"))?;
+            println!("Command exited with {status}");
+        }
+    }
+}
+
+async fn worktree(args: &[String]) -> Result<()> {
+    let action = args.first().map(String::as_str).unwrap_or("list");
+    let cwd = std::env::current_dir()?;
+    let mut cmd = Command::new("git");
+    cmd.arg("-C").arg(&cwd).arg("worktree");
+    match action {
+        "list" => { cmd.arg("list"); }
+        "add" => {
+            let path = args.get(1).ok_or_else(|| anyhow!("Usage: devtop worktree add <path> <branch>"))?;
+            let branch = args.get(2).ok_or_else(|| anyhow!("Usage: devtop worktree add <path> <branch>"))?;
+            cmd.args(["add", "-b", branch, path]);
+        }
+        "remove" => {
+            let path = args.get(1).ok_or_else(|| anyhow!("Usage: devtop worktree remove <path>"))?;
+            cmd.args(["remove", path]);
+        }
+        _ => return Err(anyhow!("Usage: devtop worktree <list|add|remove> [args]")),
+    }
+    let output = cmd.output().await.context("Git is required for worktree management")?;
+    if !output.status.success() { return Err(anyhow!("{}", String::from_utf8_lossy(&output.stderr).trim())); }
+    print!("{}", String::from_utf8_lossy(&output.stdout));
+    Ok(())
+}
+
+async fn run_task(kind: &str, args: &[String]) -> Result<()> {
+    let root = std::env::current_dir()?;
+    let (program, command_args) = if !args.is_empty() {
+        (args[0].clone(), args[1..].to_vec())
+    } else if root.join("package.json").exists() {
+        let body = fs::read_to_string(root.join("package.json"))?;
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
+        if json.pointer(&format!("/scripts/{kind}")).is_some() {
+            let manager = if root.join("pnpm-lock.yaml").exists() { "pnpm" } else if root.join("yarn.lock").exists() { "yarn" } else { "npm" };
+            let mut a = if manager == "npm" { vec!["run".to_string(), kind.to_string()] } else { vec![kind.to_string()] };
+            if manager != "npm" { a.insert(0, "run".to_string()); }
+            (manager.to_string(), a)
+        } else if kind == "build" && root.join("Cargo.toml").exists() { ("cargo".into(), vec!["build".into()]) }
+        else if kind == "test" && root.join("Cargo.toml").exists() { ("cargo".into(), vec!["test".into()]) }
+        else { return Err(anyhow!("No {kind} script detected. Supply an explicit command: devtop {kind} <program> [args...]")); }
+    } else if root.join("Cargo.toml").exists() {
+        ("cargo".into(), vec![if kind == "build" { "build" } else { "test" }.into()])
+    } else {
+        return Err(anyhow!("No supported project manifest found. Supply an explicit command."));
+    };
+    println!("Running: {program} {}", command_args.join(" "));
+    let status = Command::new(&program).args(&command_args).current_dir(&root).status().await
+        .with_context(|| format!("Could not start {program}"))?;
+    if !status.success() { return Err(anyhow!("{kind} command failed with {status}")); }
+    Ok(())
+}
+
+async fn dependencies(args: &[String]) -> Result<()> {
+    let root = root_arg(args);
+    let (program, a) = if root.join("package.json").exists() {
+        let manager = if root.join("pnpm-lock.yaml").exists() { "pnpm" } else if root.join("yarn.lock").exists() { "yarn" } else { "npm" };
+        if manager == "npm" { (manager, vec!["ls", "--depth=0"]) } else { (manager, vec!["list", "--depth=0"]) }
+    } else if root.join("Cargo.toml").exists() { ("cargo", vec!["tree", "--depth", "1"]) }
+    else { return Err(anyhow!("No supported package manifest found in {}", root.display())); };
+    let output = Command::new(program).args(a).current_dir(&root).output().await
+        .with_context(|| format!("{program} is not installed or not on PATH"))?;
+    print!("{}", String::from_utf8_lossy(&output.stdout));
+    if !output.status.success() { eprintln!("{}", String::from_utf8_lossy(&output.stderr)); }
+    Ok(())
+}
+
+async fn dns(host: &str) -> Result<()> {
+    let started = std::time::Instant::now();
+    let addresses = tokio::net::lookup_host((host, 443)).await
+        .with_context(|| format!("DNS lookup failed for {host}"))?.collect::<Vec<_>>();
+    println!("DNS results for {host} ({:.1} ms):", started.elapsed().as_secs_f64() * 1000.0);
+    if addresses.is_empty() { println!("No records returned."); }
+    for address in addresses { println!("  {address}"); }
+    Ok(())
+}
+
+async fn certificate(host: &str) -> Result<()> {
+    #[cfg(windows)]
+    let mut shell = Command::new("cmd");
+    #[cfg(windows)]
+    shell.args(["/C"]);
+    #[cfg(not(windows))]
+    let mut shell = Command::new("sh");
+    #[cfg(not(windows))]
+    shell.arg("-lc");
+    let command = format!("openssl s_client -connect {0}:443 -servername {0} </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates", host);
+    let status = shell.arg(command).status().await.context("Could not start shell")?;
+    if !status.success() { return Err(anyhow!("Certificate inspection failed. Ensure OpenSSL is installed and the hostname is reachable.")); }
+    Ok(())
+}
+
+async fn cache(args: &[String]) -> Result<()> {
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from)
+        .ok_or_else(|| anyhow!("Could not determine the home directory"))?;
+    let locations = [
+        ("npm", home.join(".npm")),
+        ("pnpm", home.join("AppData/Local/pnpm/store")),
+        ("yarn", home.join(".cache/yarn")),
+        ("Cargo", home.join(".cargo/registry")),
+    ];
+    println!("Package cache locations (inspection only):");
+    for (name, path) in locations {
+        if path.exists() { println!("  [found] {name}: {}", path.display()); }
+        else { println!("  [missing] {name}: {}", path.display()); }
+    }
+    if args.iter().any(|a| a == "--clean") {
+        println!("Automatic cache deletion is intentionally disabled here. Use the package manager's own cache-clean command after reviewing its target.");
+    }
+    Ok(())
+}

@@ -1,0 +1,25 @@
+name: Publish to WinGet
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: Published GitHub release tag (for example v0.1.1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Submit package update to WinGet
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create WinGet pull request
+        uses: vedantmgoyal2009/winget-releaser@v2
+        with:
+          identifier: Pstacks.DevTop
+          release-tag: ${{ inputs.release-tag }}
+          installers-regex: \.exe$
+          token: ${{ secrets.WINGET_TOKEN }}

@@ -48,8 +48,8 @@ jobs:
           name: windows-installer
           path: dist/DevTop-Setup.exe
 
-  macos:
-    name: macOS ${{ matrix.arch }} disk image
+  macos-build:
+    name: Build macOS ${{ matrix.arch }} binary
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -71,12 +71,30 @@ jobs:
         run: cargo test --workspace --all-targets --locked
       - name: Build
         run: cargo build --release --locked --target ${{ matrix.target }} -p devtop
-      - name: Create DMG
+      - name: Upload architecture binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}-binary
+          path: target/${{ matrix.target }}/release/devtop
+
+  macos-universal:
+    name: Universal macOS disk image
+    needs: macos-build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macos-*-binary
+          path: binaries
+          merge-multiple: false
+      - name: Create universal binary and DMG
         run: |
           mkdir -p dist/macos
-          cp target/${{ matrix.target }}/release/devtop dist/macos/devtop
+          lipo -create binaries/macos-x64-binary/devtop binaries/macos-arm64-binary/devtop -output dist/macos/devtop
+          chmod +x dist/macos/devtop
+          lipo -info dist/macos/devtop
           cat > dist/macos/INSTALL.txt <<'EOF'
-          DevTop command-line installer
+          DevTop universal macOS command-line installer
 
           Open Terminal in this folder and run:
             mkdir -p "$HOME/.local/bin"
@@ -85,14 +103,14 @@ jobs:
           If "$HOME/.local/bin" is not on your PATH, add it to your shell profile.
           Then run: devtop
           EOF
-          hdiutil create -volname DevTop -srcfolder dist/macos -ov -format UDZO "dist/DevTop-macos-${{ matrix.arch }}.dmg"
+          hdiutil create -volname DevTop -srcfolder dist/macos -ov -format UDZO dist/DevTop-macos-universal.dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: macos-${{ matrix.arch }}-dmg
-          path: dist/DevTop-macos-${{ matrix.arch }}.dmg
+          name: macos-universal-dmg
+          path: dist/DevTop-macos-universal.dmg
 
   linux:
-    name: Linux x64 AppImage
+    name: Universal Linux x86_64 AppImage
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -126,15 +144,15 @@ jobs:
           curl -fsSL -o dist/appimagetool.AppImage https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x dist/appimagetool.AppImage
           sudo apt-get update && sudo apt-get install -y libfuse2
-          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 dist/appimagetool.AppImage dist/DevTop.AppDir dist/DevTop-linux-x64.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 dist/appimagetool.AppImage dist/DevTop.AppDir dist/DevTop-linux-x86_64.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: linux-appimage
-          path: dist/DevTop-linux-x64.AppImage
+          path: dist/DevTop-linux-x86_64.AppImage
 
   publish:
     name: Publish installers
-    needs: [windows, macos, linux]
+    needs: [windows, macos-universal, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -153,7 +171,6 @@ jobs:
           generate_release_notes: true
           files: |
             dist/DevTop-Setup.exe
-            dist/DevTop-macos-x64.dmg
-            dist/DevTop-macos-arm64.dmg
-            dist/DevTop-linux-x64.AppImage
+            dist/DevTop-macos-universal.dmg
+            dist/DevTop-linux-x86_64.AppImage
             dist/SHA256SUMS.txt

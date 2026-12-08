@@ -6,9 +6,9 @@ import { Check, Copy } from 'lucide-react';
 const INSTALL_METHODS = [
   {
     id: 'windows',
-    label: 'Windows (CMD)',
-    cmd: 'git clone https://github.com/Pstacks-dev/Devtop.git && cd Devtop\\cli && cargo install --path .',
-    note: 'Builds the current source locally. Install Git and Rust first. This is not a WinGet package yet.',
+    label: 'Windows (WinGet)',
+    cmd: 'winget install --id Pstacks.DevTop -e',
+    note: 'The command is prepared, but it will work only after the first DevTop package is accepted and indexed by the WinGet Community Repository. Until then, use the source-build instructions in the repository.',
   },
   {
     id: 'macos',

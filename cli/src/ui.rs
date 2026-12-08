@@ -69,17 +69,17 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .border_style(Style::default().fg(Color::DarkGray))
+                .border_style(Style::default().fg(Color::Rgb(183, 195, 181)))
                 .title(Span::styled(
                     " DEVTOP ",
                     Style::default()
-                        .fg(Color::Black)
-                        .bg(Color::Cyan)
+                        .fg(Color::Rgb(35, 32, 28))
+                        .bg(Color::Rgb(54, 96, 70))
                         .add_modifier(Modifier::BOLD),
                 )),
         )
         .select(app.tab.index())
-        .style(Style::default().fg(Color::Gray))
+        .style(Style::default().fg(Color::Rgb(83, 91, 81)))
         .highlight_style(
             Style::default()
                 .fg(Color::Cyan)
@@ -97,7 +97,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
 
     let stats = Paragraph::new(Line::from(Span::styled(
         stats_text,
-        Style::default().fg(Color::Green),
+        Style::default().fg(Color::Rgb(54, 96, 70)),
     )))
     .block(
         Block::default()
@@ -112,7 +112,7 @@ fn render_search_bar(f: &mut Frame, app: &App, area: Rect) {
     let cursor = if app.search_mode { "_" } else { "" };
     let text = format!("/{}{}", app.search_query, cursor);
     let border_color = if app.search_mode {
-        Color::Yellow
+        Color::Rgb(194, 112, 67)
     } else {
         Color::DarkGray
     };
@@ -176,7 +176,7 @@ fn render_ports_table(f: &mut Frame, app: &mut App, area: Rect) {
         let ram_mb = p.memory_bytes as f64 / (1024.0 * 1024.0);
         let stack_color = match p.project_type.as_str() {
             "node" => Color::Green,
-            "rust" => Color::LightRed,
+            "rust" => Color::Rgb(194, 112, 67),
             "go" => Color::Cyan,
             "python" => Color::Yellow,
             _ => Color::DarkGray,
@@ -185,7 +185,7 @@ fn render_ports_table(f: &mut Frame, app: &mut App, area: Rect) {
         let mgd = if p.managed { "●" } else { "-" };
 
         Row::new(vec![
-            Cell::from(format!(":{}", p.port)).style(Style::default().fg(Color::LightCyan)),
+            Cell::from(format!(":{}", p.port)).style(Style::default().fg(Color::Rgb(54, 96, 70))),
             Cell::from(p.protocol.clone()).style(Style::default().fg(Color::DarkGray)),
             Cell::from(p.display_label.clone()).style(
                 Style::default()
@@ -228,7 +228,7 @@ fn render_ports_table(f: &mut Frame, app: &mut App, area: Rect) {
         )
         .row_highlight_style(
             Style::default()
-                .bg(Color::Rgb(30, 41, 59))
+                .bg(Color::Rgb(225, 233, 224))
                 .add_modifier(Modifier::BOLD),
         )
         .highlight_symbol("▶ ");
@@ -276,7 +276,7 @@ fn render_docker_table(f: &mut Frame, app: &mut App, area: Rect) {
     let rows = filtered.iter().map(|c| {
         let state_color = match c.state.as_str() {
             "running" => Color::Green,
-            "exited" => Color::Red,
+            "exited" => Color::Rgb(174, 72, 53),
             "paused" => Color::Yellow,
             _ => Color::Gray,
         };
@@ -381,7 +381,7 @@ fn render_log_drawer(f: &mut Frame, app: &App, area: Rect) {
             } else if entry.stream == "system" {
                 Style::default().fg(Color::Cyan)
             } else if entry.stream == "stderr" {
-                Style::default().fg(Color::LightMagenta)
+                Style::default().fg(Color::Rgb(194, 112, 67))
             } else {
                 Style::default().fg(Color::Gray)
             };
@@ -418,13 +418,13 @@ fn render_footer(f: &mut Frame, app: &App, area: Rect) {
     let status_style = if app.status_is_err {
         Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::LightGreen)
+        Style::default().fg(Color::Rgb(54, 96, 70))
     };
     f.render_widget(Paragraph::new(app.status_msg.clone()).style(status_style), rows[0]);
 
     let hints = match app.tab {
         ActiveTab::Ports => {
-            " [j/k] Move  [/] Filter  [r] Restart  [x] Kill  [X] Force Kill  [l/Enter] Logs  [R] Refresh  [Tab] Switch  [q] Quit"
+            " [↑/↓] Move  [/] Search  [r] Restart  [x] Kill  [l/Enter] Logs  [R] Refresh  [Tab] Switch  [q] Quit"
         }
         ActiveTab::Docker => {
             " [j/k] Move  [/] Filter  [s] Start/Stop  [r] Restart  [l/Enter] Logs  [R] Refresh  [Tab] Switch  [q] Quit"

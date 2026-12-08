@@ -1,28 +1,35 @@
 # DevTop developer tooling
 
-The CLI includes a set of local project-inspection and workflow commands. Run `devtop help` for the complete command list.
+Run `devtop help` for the complete command list.
 
-## Project diagnostics
+## Project and workflow tools
 
-- `devtop doctor [path]` checks common project manifests, scripts, lockfiles, environment templates, and basic secret-hygiene indicators. It is read-only.
-- `devtop graph [path]` prints a manifest-based project map. It does not trace live network traffic or infer runtime dependencies.
+- `devtop doctor [path]` checks common manifests, scripts, lockfiles, environment templates, and basic secret-hygiene indicators. Read-only.
+- `devtop graph [path]` prints a manifest-based project map; it does not trace runtime traffic.
+- `devtop watch -- npm test` reruns a command when the project file fingerprint changes.
+- `devtop worktree list`, `devtop worktree add <path> <branch>`, `devtop worktree remove <path>`.
+- `devtop build` and `devtop test` detect npm/pnpm/yarn scripts or Cargo tasks. An explicit command can be supplied.
+- `devtop deps [path]` delegates dependency-tree inspection to the detected package manager.
 - `devtop workspace` compares environment variable names without printing values.
 
-## Development workflow
+## Monitoring and diagnostics
 
-- `devtop watch -- npm test` reruns a command when the project file fingerprint changes. It uses a lightweight polling watcher and ignores common generated directories.
-- `devtop worktree list`
-- `devtop worktree add ../feature-dir feature-branch`
-- `devtop worktree remove ../feature-dir`
-- `devtop build` and `devtop test` detect npm/pnpm/yarn scripts or Cargo tasks. An explicit program and arguments can be supplied instead.
-- `devtop deps [path]` displays the top-level package tree using the project's package manager.
+- `devtop resources` displays system memory/CPU and top processes.
+- `devtop health <url...>` checks HTTP endpoints once.
+- `devtop monitor <url...>` repeats HTTP checks every five seconds until Ctrl+C.
+- `devtop db <host:port...>` checks TCP reachability of database endpoints. It does not authenticate or issue database queries.
+- `devtop errors [path]` scans local .log files for error markers without printing log message contents.
+- `devtop dns <hostname>` resolves host addresses.
+- `devtop cert <hostname>` inspects TLS certificate metadata using OpenSSL.
+- `devtop api <method> <url> [body]` sends an HTTP request and prints response headers/body (body display is truncated).
+- `devtop cache` lists common package-cache locations; it does not delete them.
 
-## Network and local tooling
+## Plugins
 
-- `devtop dns example.com` resolves host addresses.
-- `devtop cert example.com` displays TLS certificate subject, issuer, and validity dates using OpenSSL.
-- `devtop cache` lists common package-cache locations. It does not delete caches.
+- `devtop plugin list` discovers local plugin manifests.
+- `devtop plugin run <name> [args...]` explicitly launches a plugin executable. Plugins are not sandboxed; only run code you trust.
+- See [PLUGIN-SDK.md](docs/PLUGIN-SDK.md) for the experimental manifest contract.
 
-## Current boundaries
+## Boundaries
 
-These commands are local CLI utilities, not a complete distributed control plane. The project graph is manifest-based; the watcher polls file metadata; dependency inspection delegates to the installed package manager; TLS inspection requires OpenSSL. Team workspaces, a third-party plugin marketplace/SDK, deployment-provider integrations, and remote worker execution require separate authentication, protocol, permission, and security designs and are not included in this tranche.
+These features are local utilities. Team workspaces, signed plugin distribution, hosted deployment integrations, durable scheduled automation, remote worker control, and cross-machine observability require a secure service/control plane and are not delivered by these local commands.

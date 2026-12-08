@@ -32,14 +32,59 @@ jobs:
           RUSTFLAGS: "-C target-feature=+crt-static"
         run: cargo build --release --locked --target x86_64-pc-windows-msvc -p devtop
 
-      - name: Package Windows binary
+      - name: Package binary and generate WinGet manifests
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item target/x86_64-pc-windows-msvc/release/devtop.exe dist/devtop.exe
-          Compress-Archive -Path dist/devtop.exe -DestinationPath devtop-windows-x64.zip -Force
-          $hash = (Get-FileHash devtop-windows-x64.zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  devtop-windows-x64.zip" | Out-File -FilePath SHA256SUMS.txt -Encoding ascii
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $releaseTag = "${{ github.ref_name }}"
+          $releaseUrl = "https://github.com/Pstacks-dev/Devtop/releases/download/$releaseTag/devtop-windows-x64.exe"
+          New-Item -ItemType Directory -Force -Path dist/manifests | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/devtop.exe dist/devtop-windows-x64.exe
+          $hash = (Get-FileHash dist/devtop-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  devtop-windows-x64.exe" | Out-File -FilePath dist/SHA256SUMS.txt -Encoding ascii
+
+          @"
+          PackageIdentifier: Pstacks.DevTop
+          PackageVersion: $version
+          DefaultLocale: en-US
+          ManifestType: version
+          ManifestVersion: 1.10.0
+          "@ | Set-Content dist/manifests/Pstacks.DevTop.yaml
+
+          @"
+          PackageIdentifier: Pstacks.DevTop
+          PackageVersion: $version
+          InstallerType: portable
+          Installers:
+            - Architecture: x64
+              InstallerUrl: $releaseUrl
+              InstallerSha256: $hash
+              Scope: user
+              Commands:
+                - devtop
+          ManifestType: installer
+          ManifestVersion: 1.10.0
+          "@ | Set-Content dist/manifests/Pstacks.DevTop.installer.yaml
+
+          @"
+          PackageIdentifier: Pstacks.DevTop
+          PackageVersion: $version
+          PackageLocale: en-US
+          Publisher: Pstacks
+          PublisherUrl: https://github.com/Pstacks-dev
+          PackageName: DevTop
+          PackageUrl: https://github.com/Pstacks-dev/Devtop
+          License: MIT
+          ShortDescription: Local development process and port manager for Windows.
+          Description: DevTop is a terminal dashboard for inspecting listening ports, searching processes, and managing local development services.
+          Tags:
+            - developer-tools
+            - terminal
+            - process-manager
+            - rust
+          ManifestType: defaultLocale
+          ManifestVersion: 1.10.0
+          "@ | Set-Content dist/manifests/Pstacks.DevTop.locale.en-US.yaml
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -47,5 +92,6 @@ jobs:
           name: DevTop ${{ github.ref_name }}
           generate_release_notes: true
           files: |
-            devtop-windows-x64.zip
-            SHA256SUMS.txt
+            dist/devtop-windows-x64.exe
+            dist/SHA256SUMS.txt
+            dist/manifests/*.yaml

@@ -51,7 +51,9 @@ async fn run_command(args: &[String]) -> Result<()> {
         return Ok(());
     }
 
-    if command == "update" { return updater::update().await; }\n\n    let manager = ProcessManager::new();
+    if command == "update" { return updater::update().await; }
+
+    let manager = ProcessManager::new();
     let managed = manager.managed_pids().await;
     let (mut entries, system) = scan_ports_and_system(&managed).await?;
     match command.as_str() {

@@ -95,7 +95,7 @@ impl App {
             containers_state,
             search_mode: false,
             search_query: String::new(),
-            status_msg: "Ready — j/k navigate | / filter | r restart | x kill | l logs | q quit"
+            status_msg: "Ready — arrows move | / search | r restart | x kill | l logs | q quit"
                 .to_string(),
             status_is_err: false,
             log_tailer: LogTailer::new(),

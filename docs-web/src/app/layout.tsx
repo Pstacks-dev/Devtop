@@ -20,9 +20,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'DevTop — Terminal-Native Developer Workspace & Infrastructure Command Center',
+  title: 'DevTop — Local Development, Under Control',
   description:
-    'Single-binary Rust TUI for macOS, Linux, and Windows. Smart port-to-project mapping, in-place process restarts, Docker control, live log tailing, HTTP sniffer, and workspace hygiene.',
+    'A terminal-native developer workbench for managing ports, processes, Docker, project diagnostics, builds, tests, network checks and local workflows on Windows, macOS and Linux.',
 };
 
 export default function RootLayout({

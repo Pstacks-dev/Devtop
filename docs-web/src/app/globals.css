@@ -123,3 +123,68 @@
 @media(prefers-reduced-motion:reduce){.system-camera,.system-orbit,.system-node,.console-command{animation:none!important;opacity:1!important;transform:none!important}.system-console{transform:translate(-50%,-50%)!important}.custom-cursor-layer{display:none}}
 
 @media (pointer: fine) and (prefers-reduced-motion: reduce) { .custom-cursor-layer { display:block !important; } .custom-cursor-ring { transition:none !important; } }
+
+
+/* Cursor-reactive footer: the scene behaves like a layered instrument, not a looping poster. */
+.cinema-system-scene {
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --scene-shift-x: 0px;
+  --scene-shift-y: 0px;
+  --console-shift-x: 0px;
+  --console-shift-y: 0px;
+  --node-shift-x: 0px;
+  --node-shift-y: 0px;
+  --grid-shift-x: 0px;
+  --grid-shift-y: 0px;
+}
+.cinema-system-scene::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+  opacity: .9;
+  background: radial-gradient(420px circle at var(--spot-x) var(--spot-y), rgba(214,227,106,.19), rgba(214,227,106,.045) 36%, transparent 72%);
+  transition: background-position .08s linear;
+}
+.cinema-system-scene::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, rgba(8,19,13,.22), transparent 42%, rgba(8,19,13,.24));
+}
+.cinema-system-scene .system-camera {
+  translate: var(--scene-shift-x) var(--scene-shift-y);
+  transition: translate .22s cubic-bezier(.2,.7,.2,1);
+}
+.cinema-system-scene .system-console {
+  translate: var(--console-shift-x) var(--console-shift-y);
+  transition: translate .25s cubic-bezier(.2,.7,.2,1), box-shadow .3s ease;
+}
+.cinema-system-scene .system-node {
+  translate: var(--node-shift-x) var(--node-shift-y);
+  transition: translate .3s cubic-bezier(.2,.7,.2,1), border-color .25s ease;
+}
+.cinema-system-scene .system-grid {
+  translate: var(--grid-shift-x) var(--grid-shift-y);
+  transition: translate .35s ease;
+}
+.cinema-system-scene[data-cursor-active="true"] .system-console {
+  box-shadow: 0 42px 110px rgba(0,0,0,.55), 0 0 85px rgba(214,227,106,.14);
+}
+.cinema-system-scene[data-cursor-active="true"] .system-node {
+  border-color: rgba(214,227,106,.55);
+}
+@media (pointer: coarse) {
+  .cinema-system-scene::before { background: radial-gradient(420px circle at 50% 50%, rgba(214,227,106,.1), transparent 72%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinema-system-scene .system-camera,
+  .cinema-system-scene .system-console,
+  .cinema-system-scene .system-node,
+  .cinema-system-scene .system-grid { translate: none !important; transition: none !important; }
+  .cinema-system-scene::before { transition: none; }
+}

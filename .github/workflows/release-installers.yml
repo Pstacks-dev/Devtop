@@ -11,14 +11,14 @@ on:
       version:
         description: "Release version without the v prefix (example: 0.1.0)"
         required: true
-        default: "0.2.1"
+        default: "0.2.2"
         type: string
 
 permissions:
   contents: write
 
 env:
-  RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.version || '0.2.1' }}
+  RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.version || '0.2.2' }}
   RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v{0}', inputs.version || '0.2.1') }}
 
 jobs:
@@ -174,7 +174,7 @@ jobs:
 
   publish:
     name: Publish installers
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
     needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
@@ -199,7 +199,7 @@ jobs:
 
   publish-macos:
     name: Add macOS installer to release
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
     needs: [macos-universal, publish]
     runs-on: ubuntu-latest
     steps:

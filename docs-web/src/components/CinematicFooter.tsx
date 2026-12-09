@@ -1,3 +1,6 @@
+'use client';
+
+import { useRef } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Command, Terminal } from 'lucide-react';
 import { DevTopMark } from '@/components/DevTopMark';
@@ -9,10 +12,50 @@ const commands = [
 ];
 
 export function CinematicFooter() {
+  const sceneRef = useRef<HTMLDivElement>(null);
+
+  const moveScene = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+    const scene = sceneRef.current;
+    if (!scene) return;
+
+    const bounds = scene.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+    const y = ((event.clientY - bounds.top) / bounds.height) * 2 - 1;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    scene.style.setProperty('--spot-x', `${(x + 1) * 50}%`);
+    scene.style.setProperty('--spot-y', `${(y + 1) * 50}%`);
+    scene.style.setProperty('--scene-shift-x', reducedMotion ? '0px' : `${x * 15}px`);
+    scene.style.setProperty('--scene-shift-y', reducedMotion ? '0px' : `${y * 10}px`);
+    scene.style.setProperty('--console-shift-x', reducedMotion ? '0px' : `${x * -8}px`);
+    scene.style.setProperty('--console-shift-y', reducedMotion ? '0px' : `${y * -5}px`);
+    scene.style.setProperty('--node-shift-x', reducedMotion ? '0px' : `${x * 11}px`);
+    scene.style.setProperty('--node-shift-y', reducedMotion ? '0px' : `${y * 8}px`);
+    scene.style.setProperty('--grid-shift-x', reducedMotion ? '0px' : `${x * -7}px`);
+    scene.style.setProperty('--grid-shift-y', reducedMotion ? '0px' : `${y * -5}px`);
+  };
+
+  const resetScene = () => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    for (const property of [
+      '--spot-x', '--spot-y', '--scene-shift-x', '--scene-shift-y',
+      '--console-shift-x', '--console-shift-y', '--node-shift-x',
+      '--node-shift-y', '--grid-shift-x', '--grid-shift-y',
+    ]) scene.style.removeProperty(property);
+  };
+
   return (
     <footer className="cinematic-footer">
       <div className="cinema-topline"><span>ONE TOOLCHAIN. YOUR ENTIRE LOCAL STACK.</span><span>DEVTOP / LOCAL FIRST</span></div>
-      <div className="cinema-scene cinema-system-scene" aria-label="Animated DevTop command workspace with connected local development services">
+      <div
+        ref={sceneRef}
+        className="cinema-scene cinema-system-scene"
+        aria-label="Interactive DevTop command workspace. Move your cursor to shift the light and surrounding interface."
+        onPointerMove={moveScene}
+        onPointerLeave={resetScene}
+      >
         <div className="system-grid" />
         <div className="system-halo system-halo-a" />
         <div className="system-halo system-halo-b" />
@@ -39,7 +82,7 @@ export function CinematicFooter() {
           <div className="system-label label-left">01 / INSPECT</div>
           <div className="system-label label-right">02 / TAKE ACTION</div>
         </div>
-        <div className="cinema-caption"><span>YOUR WORKSPACE, IN SYNC</span><span>ONE COMMAND AT A TIME</span></div>
+        <div className="cinema-caption"><span>YOUR WORKSPACE, IN SYNC</span><span>MOVE TO EXPLORE THE SYSTEM</span></div>
       </div>
       <div className="cinema-cta">
         <div className="cinema-brand"><DevTopMark className="cinema-mark" /><span>DEVTOP</span><small>LOCAL DEVELOPMENT, UNDER CONTROL.</small></div>

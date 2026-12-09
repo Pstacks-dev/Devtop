@@ -81,26 +81,58 @@ pub async fn update() -> Result<()> {
         let file_name = appimage.file_name().ok_or_else(|| anyhow!("Invalid AppImage path"))?;
         let temp = parent.join(format!("{}.new", file_name.to_string_lossy()));
         let backup = parent.join(format!("{}.old", file_name.to_string_lossy()));
+        if temp.exists() { fs::remove_file(&temp).await?; }
         fs::write(&temp, &bytes).await?;
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&temp, std::fs::Permissions::from_mode(0o755)).await?;
+        // Flush the downloaded image before replacing the currently installed one.
+        fs::File::open(&temp).await?.sync_all().await?;
         if backup.exists() { fs::remove_file(&backup).await?; }
-        fs::rename(&appimage, &backup).await.context("Cannot replace AppImage; check directory permissions")?;
-        if let Err(e) = fs::rename(&temp, &appimage).await {
-            let _ = fs::rename(&backup, &appimage).await;
-            return Err(e).context("Could not install updated AppImage; previous version restored");
+        fs::rename(&appimage, &backup).await
+            .context("Cannot replace AppImage; check directory permissions and ensure the file is writable")?;
+        if let Err(error) = fs::rename(&temp, &appimage).await {
+            let restore = fs::rename(&backup, &appimage).await;
+            if let Err(restore_error) = restore {
+                return Err(anyhow!("Update failed ({error}) and automatic rollback failed ({restore_error}). Your previous AppImage is preserved at {}.", backup.display()));
+            }
+            return Err(error).context("Could not install updated AppImage; previous version restored");
         }
-        let _ = fs::remove_file(backup).await;
+        let _ = fs::remove_file(&backup).await;
         println!("Updated AppImage successfully. Restart DevTop to use version {latest}.");
         return Ok(());
     }
     #[cfg(target_os = "macos")]
     {
         let temp = std::env::temp_dir().join(format!("DevTop-{latest}.dmg"));
+        let mount = std::env::temp_dir().join(format!("DevTop-Update-{latest}-mount"));
         fs::write(&temp, &bytes).await?;
-        Command::new("open").arg(&temp).stdin(Stdio::null()).spawn()
-            .context("Downloaded the update, but could not open the disk image")?;
-        println!("The update disk image is open. Run DevTop-Installer.pkg inside it to replace the installed version.");
+        if mount.exists() { fs::remove_dir_all(&mount).await?; }
+        fs::create_dir_all(&mount).await?;
+        let attach = Command::new("hdiutil")
+            .args(["attach", "-nobrowse", "-readonly", "-mountpoint"])
+            .arg(&mount).arg(&temp).status().await
+            .context("Could not mount the downloaded update. Ensure hdiutil is available.")?;
+        if !attach.success() {
+            let _ = fs::remove_dir_all(&mount).await;
+            return Err(anyhow!("Could not mount the DevTop update disk image."));
+        }
+        let installer = mount.join("DevTop-Installer.pkg");
+        if !installer.is_file() {
+            let _ = Command::new("hdiutil").args(["detach"]).arg(&mount).status().await;
+            let _ = fs::remove_dir_all(&mount).await;
+            return Err(anyhow!("The macOS disk image does not contain DevTop-Installer.pkg."));
+        }
+        println!("Opening the macOS Installer. Approve the installation when prompted.");
+        let install = Command::new("open").args(["-W", "-a", "Installer"]).arg(&installer)
+            .stdin(Stdio::null()).status().await
+            .context("The update was downloaded and mounted, but macOS Installer could not be opened")?;
+        let _ = Command::new("hdiutil").args(["detach"]).arg(&mount).status().await;
+        let _ = fs::remove_dir_all(&mount).await;
+        let _ = fs::remove_file(&temp).await;
+        if !install.success() {
+            return Err(anyhow!("The macOS Installer did not complete successfully. You can install DevTop-Installer.pkg manually from the downloaded DMG."));
+        }
+        println!("Installer finished. Restart DevTop to use version {latest}.");
         return Ok(());
     }
 }

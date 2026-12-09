@@ -3,17 +3,15 @@
 import { useEffect, useRef } from 'react';
 
 export function CustomCursor() {
-  const cursorRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
   const dotRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const finePointer = window.matchMedia('(pointer: fine)').matches;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!finePointer || reducedMotion) return;
+    if (!window.matchMedia('(pointer: fine)').matches) return;
 
-    const cursor = cursorRef.current;
+    const ring = ringRef.current;
     const dot = dotRef.current;
-    if (!cursor || !dot) return;
+    if (!ring || !dot) return;
 
     let frame = 0;
     let x = -100, y = -100, targetX = x, targetY = y;
@@ -24,21 +22,21 @@ export function CustomCursor() {
       if (!frame) frame = requestAnimationFrame(render);
     };
     const render = () => {
-      x += (targetX - x) * 0.16;
-      y += (targetY - y) * 0.16;
-      cursor!.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      if (Math.abs(targetX - x) + Math.abs(targetY - y) > 0.2) {
+      x += (targetX - x) * 0.2;
+      y += (targetY - y) * 0.2;
+      ring!.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      if (Math.abs(targetX - x) + Math.abs(targetY - y) > 0.15) {
         frame = requestAnimationFrame(render);
       } else frame = 0;
     };
     const hover = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
-      cursor!.classList.toggle('cursor-hover', !!target?.closest('a,button,[role="button"],input,select,textarea'));
+      ring!.classList.toggle('cursor-hover', !!target?.closest('a,button,[role="button"],input,select,textarea'));
     };
-    const down = () => cursor!.classList.add('cursor-down');
-    const up = () => cursor!.classList.remove('cursor-down');
-    const leave = () => cursor!.classList.add('cursor-hidden');
-    const enter = () => cursor!.classList.remove('cursor-hidden');
+    const down = () => ring!.classList.add('cursor-down');
+    const up = () => ring!.classList.remove('cursor-down');
+    const leave = () => ring!.classList.add('cursor-hidden');
+    const enter = () => ring!.classList.remove('cursor-hidden');
 
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerover', hover);
@@ -59,7 +57,7 @@ export function CustomCursor() {
 
   return (
     <div className="custom-cursor-layer" aria-hidden="true">
-      <div ref={cursorRef} className="custom-cursor-ring" />
+      <div ref={ringRef} className="custom-cursor-ring" />
       <div ref={dotRef} className="custom-cursor-dot" />
     </div>
   );

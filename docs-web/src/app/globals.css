@@ -121,3 +121,5 @@
 .cinema-system-scene .cinema-caption { color:#9aaa9a; }
 @media(max-width:760px){.system-camera{width:1100px;transform:translate(-50%,-50%) scale(.55);animation:none}.cinema-system-scene{height:420px}.system-node{display:none}.system-label{display:none}.console-body{padding:22px 20px}.console-foot{font-size:7px}.orbit-one{width:700px}.orbit-two{width:800px}}
 @media(prefers-reduced-motion:reduce){.system-camera,.system-orbit,.system-node,.console-command{animation:none!important;opacity:1!important;transform:none!important}.system-console{transform:translate(-50%,-50%)!important}.custom-cursor-layer{display:none}}
+
+@media (pointer: fine) and (prefers-reduced-motion: reduce) { .custom-cursor-layer { display:block !important; } .custom-cursor-ring { transition:none !important; } }

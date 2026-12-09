@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Command, Terminal } from 'lucide-react';
 import { DevTopMark } from '@/components/DevTopMark';
@@ -14,7 +15,7 @@ const commands = [
 export function CinematicFooter() {
   const sceneRef = useRef<HTMLDivElement>(null);
 
-  const moveScene = (event: React.PointerEvent<HTMLDivElement>) => {
+  const moveScene = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
     const scene = sceneRef.current;
     if (!scene) return;
@@ -23,6 +24,7 @@ export function CinematicFooter() {
     const x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
     const y = ((event.clientY - bounds.top) / bounds.height) * 2 - 1;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scene.dataset.cursorActive = 'true';
 
     scene.style.setProperty('--spot-x', `${(x + 1) * 50}%`);
     scene.style.setProperty('--spot-y', `${(y + 1) * 50}%`);
@@ -39,6 +41,7 @@ export function CinematicFooter() {
   const resetScene = () => {
     const scene = sceneRef.current;
     if (!scene) return;
+    delete scene.dataset.cursorActive;
     for (const property of [
       '--spot-x', '--spot-y', '--scene-shift-x', '--scene-shift-y',
       '--console-shift-x', '--console-shift-y', '--node-shift-x',

@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { Activity, ArrowRight, ArrowUpRight, Box, Braces, Bug, Cpu, Database, FileCode2, FileWarning, GitBranch, Gauge, HardDrive, HeartPulse, Layers, Network, Radio, RotateCcw, SearchCheck, Timer, Workflow, Zap } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
-import { DevTopMark } from '@/components/DevTopMark';
 import { InstallTabs } from '@/components/InstallTabs';
 import { TerminalPreview } from '@/components/TerminalPreview';
 import { CustomCursor } from '@/components/CustomCursor';

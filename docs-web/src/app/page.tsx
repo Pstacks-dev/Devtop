@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { Activity, ArrowRight, ArrowUpRight, Box, Braces, Bug, Cpu, Database, FileCode2, FileWarning, GitBranch, Gauge, HardDrive, HeartPulse, Layers, Network, Radio, RotateCcw, SearchCheck, ShieldCheck, Timer, Workflow, Zap } from 'lucide-react';
+import { Activity, ArrowRight, ArrowUpRight, Box, Braces, Bug, Cpu, Database, FileCode2, FileWarning, GitBranch, Gauge, HardDrive, HeartPulse, Layers, Network, Radio, RotateCcw, SearchCheck, Timer, Workflow, Zap } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
+import { DevTopMark } from '@/components/DevTopMark';
 import { InstallTabs } from '@/components/InstallTabs';
 import { TerminalPreview } from '@/components/TerminalPreview';
 
@@ -50,5 +51,5 @@ export default function HomePage(){return <main className="site-shell">
  <section className="command-band"><div className="section-index">C / THE INTERACTION</div><div><p className="kicker">LESS CLICKING. MORE DOING.</p><h2>Search it.<br/>Kill it. <em>Restart it.</em></h2><p className="command-description">A keyboard-first interface built around direct actions and clear feedback. Move through views, filter what matters, and act on the process or service you came for.</p></div><div className="command-stack">{[['01','search :3000','LOCATE'],['02','kill 3000','STOP'],['03','restart 3000','RECOVER'],['04','logs --follow','OBSERVE']].map(x=><div key={x[0]}><span>{x[0]}</span><code>{x[1]}</code><b>{x[2]}</b></div>)}</div></section>
  <section id="download" className="download-section"><div className="download-heading"><div><div className="section-index">D / GET THE BUILD</div><h2>One download.<br/><em>Your platform.</em></h2></div><p>Choose your operating system. The release contains standalone builds — you do not need to clone the repository or install Rust.</p></div><InstallTabs/><div className="platform-strip"><div><span>01 / WINDOWS</span><b>Windows 10 / 11 · x64</b><small>Guided setup · user PATH · Start Menu</small></div><div><span>02 / MACOS</span><b>Intel + Apple Silicon · universal</b><small>One disk image · package installer</small></div><div><span>03 / LINUX</span><b>Linux · x86_64</b><small>Portable single-file AppImage</small></div></div></section>
  <section className="closing"><Zap size={22}/><p>YOUR PROJECTS ARE COMPLEX ENOUGH.</p><h2>Make local development<br/><em>feel under control.</em></h2><Link href="/docs">Explore the documentation <ArrowRight size={16}/></Link></section>
- <footer className="footer"><Link href="/" className="footer-brand"><span>DEVTOP MARK</span> DEVTOP</Link><span>LOCAL DEVELOPMENT, UNDER CONTROL.</span><span>RUST · MIT LICENSE</span></footer>
+ <footer className="footer"><Link href="/" className="footer-brand"><DevTopMark className="footer-symbol" /> DEVTOP</Link><span>LOCAL DEVELOPMENT, UNDER CONTROL.</span><span>RUST · MIT LICENSE</span></footer>
  </main>}
